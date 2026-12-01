@@ -12817,17 +12817,20 @@ function buildGlows(){
   styleGlows();
 }
 
-/* A hairline edge with a soft glow falling inward: no spread, so no thick band */
+/* A hairline edge with a soft glow falling inward. Drawn with four edge gradients rather than
+   blurred inset shadows: shadows this large are expensive and some browsers on high-density
+   screens intermittently fail to draw them. */
 function styleGlows(){
   const g = V['Glow squares'];
   $$('.glow__sq').forEach(sq => {
     const s = +sq.dataset.size, c = sq.dataset.colour;
-    const depth = s * g.glow / 100;
-    sq.style.boxShadow = [
-      `inset 0 0 0 ${g.edge}px ${rgba(c, Math.min(1, g.intensity + 0.2))}`,
-      `inset 0 0 ${(depth * 0.35).toFixed(1)}px 0 ${rgba(c, g.intensity * 0.7)}`,
-      `inset 0 0 ${depth.toFixed(1)}px 0 ${rgba(c, g.intensity * 0.45)}`
-    ].join(',');
+    const depth = Math.max(4, s * g.glow / 100);
+    const e = g.edge, a = g.intensity;
+    const edge = rgba(c, Math.min(1, a + 0.2));
+    /* eased falloff, close to the soft inner glow of the original shadows */
+    const band = dir => `linear-gradient(${dir}, ${edge} 0px, ${edge} ${e}px, ${rgba(c, a * 0.55)} ${e}px, ${rgba(c, a * 0.3)} ${(depth * 0.18).toFixed(1)}px, ${rgba(c, a * 0.12)} ${(depth * 0.5).toFixed(1)}px, transparent ${depth.toFixed(1)}px)`;
+    sq.style.boxShadow = 'none';
+    sq.style.background = ['to right', 'to left', 'to bottom', 'to top'].map(band).join(',');
   });
 }
 
@@ -12890,6 +12893,15 @@ let introPlayed = false;
    (Triggering from elements inside cards that start scaled to 65% measured them in the wrong
    place, so text could stay hidden while its card was already showing.) */
 const revealStart = () => `top ${V['Entrances'].trigger}%`;
+
+/* Reveals play once when their section arrives and never reverse while visible; they quietly
+   reset only when the section has gone completely below the screen, ready to play again. */
+function addOffscreenResets(){
+  ScrollTrigger.getAll().forEach(st => {
+    if (!st.animation || st.vars.toggleActions !== 'play none none none' || st._resetter) return;
+    st._resetter = ScrollTrigger.create({ trigger: st.trigger, start: 'top bottom', onLeaveBack: () => st.animation.pause(0) });
+  });
+}
 function buildMotion(){
   if (!hasGsap) { $$('[data-split]').forEach(splitLines); capApply(false); return; }
   if (ctx) ctx.revert();
@@ -12955,7 +12967,7 @@ function buildMotion(){
         }
       });
       if (isHero) { glowIntros.push(tl); return; }
-      ScrollTrigger.create({ trigger: sec, start: 'top 80%', animation: tl, toggleActions: 'play none none reverse', refreshPriority: -1 });
+      ScrollTrigger.create({ trigger: sec, start: 'top 80%', animation: tl, toggleActions: 'play none none none', refreshPriority: -1 });
     });
 
     /* Glow squares, part 2: constant rotation tied to page scroll, so they keep turning
@@ -12992,6 +13004,7 @@ function buildMotion(){
     newsMotion(ease);
     contactMotion(ease);
     navMotion();
+    addOffscreenResets();
   });
   capApply(false);
   carLayout(false);
@@ -13344,7 +13357,7 @@ function statementMotion(ease, lines){
 
   gsap.fromTo(masks, { yPercent: 110 }, {
     yPercent: 0, ...ease.out, stagger: 0.08,
-    scrollTrigger: { trigger: sec, start: revealStart(), toggleActions: 'play none none reverse' }
+    scrollTrigger: { trigger: sec, start: revealStart(), toggleActions: 'play none none none' }
   });
 
   const tl = gsap.timeline({ paused: true })
@@ -13392,7 +13405,7 @@ function readyMotion(ease){
   const media = $('.ready__media', sec);
   const [be, games, ready] = $$('.ready__word .mask__inner', sec);
   const tl = gsap.timeline({
-    scrollTrigger: { trigger: sec, start: `top ${cfg.trigger}%`, toggleActions: 'play none none reverse' }
+    scrollTrigger: { trigger: sec, start: `top ${cfg.trigger}%`, toggleActions: 'play none none none' }
   })
     .fromTo(frame, { scale: cfg.startScale }, { scale: 1, ...ease.move }, 0)
     .fromTo(frame, { opacity: 0 }, { opacity: 1, duration: ease.move.duration * 0.35, ease: 'power2.out' }, 0)
@@ -13662,7 +13675,7 @@ function closeSlide(slide, focusBack = true){
 })();
 function partnersMotion(ease){
   const sec = $('#partners');
-  gsap.timeline({ scrollTrigger: { trigger: sec, start: revealStart(), toggleActions: 'play none none reverse' } })
+  gsap.timeline({ scrollTrigger: { trigger: sec, start: revealStart(), toggleActions: 'play none none none' } })
     .fromTo($('.partners__title .mask__inner', sec), { yPercent: 110 }, { yPercent: 0, ...ease.out }, 0)
     .fromTo($$('.slide', sec), { scale: V['Entrances'].startScale, opacity: 0 }, { scale: 1, opacity: 1, ...ease.move, stagger: 0.1 }, 0.15)
     .fromTo($('.carousel__controls', sec), { y: 30, opacity: 0 }, { y: 0, opacity: 1, ...ease.out }, 0.5)
@@ -13676,7 +13689,7 @@ function involvedMotion(ease){
   const sec = $('#involved');
   const en = V['Entrances'];
   const frames = $$('.tile__frame', sec);
-  const tl = gsap.timeline({ scrollTrigger: { trigger: sec, start: revealStart(), toggleActions: 'play none none reverse' } });
+  const tl = gsap.timeline({ scrollTrigger: { trigger: sec, start: revealStart(), toggleActions: 'play none none none' } });
   frames.forEach((f, k) => {
     const at = k * 0.15;
     tl.fromTo(f, { scale: en.startScale, opacity: 0 }, { scale: 1, opacity: 1, ...ease.move }, at);
@@ -13705,14 +13718,14 @@ function revealMotion(ease){
     const lines = $$('[data-reveal]', box).flatMap(el => el._lines || []);
     const items = $$('[data-reveal-item]', box);
     gsap.set(lines, { yPercent: 110 });
-    gsap.timeline({ scrollTrigger: { trigger: box.closest('.section'), start: revealStart(), toggleActions: 'play none none reverse' } })
+    gsap.timeline({ scrollTrigger: { trigger: box.closest('.section'), start: revealStart(), toggleActions: 'play none none none' } })
       .to(lines, { yPercent: 0, ...ease.out, stagger: 0.05 }, sel.includes('event') ? ease.move.duration * 0.45 : 0)
       .fromTo(items, { y: 24, opacity: 0 }, { y: 0, opacity: 1, ...ease.out }, '-=0.6')
       .timeScale(V['Text motion'].speed);
   });
   const media = $('#partner .partner__media');
   if (media) gsap.fromTo(media, { scale: V['Entrances'].startScale, opacity: 0 }, { scale: 1, opacity: 1, ...ease.move,
-    scrollTrigger: { trigger: media.closest('.section'), start: revealStart(), toggleActions: 'play none none reverse' } });
+    scrollTrigger: { trigger: media.closest('.section'), start: revealStart(), toggleActions: 'play none none none' } });
 }
 
 /* ============================================================
@@ -13721,7 +13734,7 @@ function revealMotion(ease){
 function eventMotion(ease){
   const card = $('#events .event__card');
   const en = V['Entrances'];
-  gsap.timeline({ scrollTrigger: { trigger: card.closest('.section'), start: revealStart(), toggleActions: 'play none none reverse' } })
+  gsap.timeline({ scrollTrigger: { trigger: card.closest('.section'), start: revealStart(), toggleActions: 'play none none none' } })
     .fromTo(card, { scale: en.startScale, opacity: 0 }, { scale: 1, opacity: 1, ...ease.move }, 0)
     .fromTo($('.event__media', card), { scale: en.startScale, opacity: 0 }, { scale: 1, opacity: 1, ...ease.move }, ease.move.duration * 0.4)
     .timeScale(V['Text motion'].speed);
@@ -13777,7 +13790,7 @@ function newsLayout(animate){
 })();
 function newsMotion(ease){
   const sec = $('#news');
-  gsap.timeline({ scrollTrigger: { trigger: sec, start: revealStart(), toggleActions: 'play none none reverse' } })
+  gsap.timeline({ scrollTrigger: { trigger: sec, start: revealStart(), toggleActions: 'play none none none' } })
     .fromTo($$('.news__title .mask__inner', sec), { yPercent: 110 }, { yPercent: 0, ...ease.out, stagger: 0.08 }, 0)
     .fromTo($('.news__head .btn-pair', sec), { y: 24, opacity: 0 }, { y: 0, opacity: 1, ...ease.out }, 0.3)
     .fromTo($$('.news-card', sec), { scale: V['Entrances'].startScale, opacity: 0 }, { scale: 1, opacity: 1, ...ease.move, stagger: 0.08 }, 0.1)
@@ -13791,7 +13804,7 @@ function newsMotion(ease){
 function contactMotion(ease){
   const sec = $('#contact');
   const en = V['Entrances'];
-  gsap.timeline({ scrollTrigger: { trigger: sec, start: revealStart(), toggleActions: 'play none none reverse' } })
+  gsap.timeline({ scrollTrigger: { trigger: sec, start: revealStart(), toggleActions: 'play none none none' } })
     .fromTo($$('.contact__title .mask__inner', sec), { yPercent: 110 }, { yPercent: 0, ...ease.out, stagger: 0.08 }, 0)
     .fromTo($$('.contact__tile', sec), { scale: en.startScale, opacity: 0 }, { scale: 1, opacity: 1, ...ease.move, stagger: 0.1 }, 0.25)
     .timeScale(V['Text motion'].speed);

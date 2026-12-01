@@ -12806,20 +12806,22 @@ function buildGlows(){
   });
   styleGlows();
 }
-/* A hairline edge with a soft glow falling inward: no spread, so no thick band */
+/* A hairline edge with a soft glow falling inward. Drawn with four edge gradients rather than
+   blurred inset shadows: shadows this large are expensive and some browsers on high-density
+   screens intermittently fail to draw them. */
 function styleGlows(){
   const g = V['Glow squares'];
   $$('.glow__sq').forEach(sq => {
     const s = +sq.dataset.size, c = sq.dataset.colour;
-    const depth = s * g.glow / 100;
-    sq.style.boxShadow = [
-      `inset 0 0 0 ${g.edge}px ${rgba(c, Math.min(1, g.intensity + 0.2))}`,
-      `inset 0 0 ${(depth * 0.35).toFixed(1)}px 0 ${rgba(c, g.intensity * 0.7)}`,
-      `inset 0 0 ${depth.toFixed(1)}px 0 ${rgba(c, g.intensity * 0.45)}`
-    ].join(',');
+    const depth = Math.max(4, s * g.glow / 100);
+    const e = g.edge, a = g.intensity;
+    const edge = rgba(c, Math.min(1, a + 0.2));
+    /* eased falloff, close to the soft inner glow of the original shadows */
+    const band = dir => `linear-gradient(${dir}, ${edge} 0px, ${edge} ${e}px, ${rgba(c, a * 0.55)} ${e}px, ${rgba(c, a * 0.3)} ${(depth * 0.18).toFixed(1)}px, ${rgba(c, a * 0.12)} ${(depth * 0.5).toFixed(1)}px, transparent ${depth.toFixed(1)}px)`;
+    sq.style.boxShadow = 'none';
+    sq.style.background = ['to right', 'to left', 'to bottom', 'to top'].map(band).join(',');
   });
 }
-
 
 function layoutStages(){
   const W = innerWidth, H = innerHeight;
@@ -12878,6 +12880,15 @@ let introTl = null;
 let introPlayed = false;
 const revealStart = () => `top ${V['Entrances'].trigger}%`;
 
+
+/* Reveals play once when their section arrives and never reverse while visible; they quietly
+   reset only when the section has gone completely below the screen, ready to play again. */
+function addOffscreenResets(){
+  ScrollTrigger.getAll().forEach(st => {
+    if (!st.animation || st.vars.toggleActions !== 'play none none none' || st._resetter) return;
+    st._resetter = ScrollTrigger.create({ trigger: st.trigger, start: 'top bottom', onLeaveBack: () => st.animation.pause(0) });
+  });
+}
 function buildMotion(){
   if (!hasGsap) { $$('[data-split]').forEach(splitLines); tabsApply(); return; }
   if (ctx) ctx.revert();
@@ -12923,7 +12934,7 @@ function buildMotion(){
           { x: 0, y: 0, opacity: 1, duration: gl.revealTime, ease: ease.out.ease }, i * 0.08);
       });
       if (sec.id === 'top') { tl.play(); return; }
-      ScrollTrigger.create({ trigger: sec, start: 'top 85%', animation: tl, toggleActions: 'play none none reverse' });
+      ScrollTrigger.create({ trigger: sec, start: 'top 85%', animation: tl, toggleActions: 'play none none none' });
     });
     if (gl.scrollSlide > 0) {
       $$('.glow__sq').forEach(sq => {
@@ -12951,21 +12962,21 @@ function buildMotion(){
     $$('.content [data-reveal], .bottom [data-reveal]').forEach(el => {
       const lines = el._lines || []; if (!lines.length) return;
       gsap.fromTo(lines, { yPercent: 110 }, { yPercent: 0, ...ease.out, stagger: 0.06,
-        scrollTrigger: { trigger: el, start: revealStart(), toggleActions: 'play none none reverse' } }).timeScale(speed);
+        scrollTrigger: { trigger: el, start: revealStart(), toggleActions: 'play none none none' } }).timeScale(speed);
     });
     $$('.content [data-reveal-item], .bottom [data-reveal-item]').forEach((el, i) => {
       gsap.fromTo(el, { y: 32, opacity: 0 }, { y: 0, opacity: 1, ...ease.out, delay: (i % 4) * 0.08,
-        scrollTrigger: { trigger: el, start: revealStart(), toggleActions: 'play none none reverse' } }).timeScale(speed);
+        scrollTrigger: { trigger: el, start: revealStart(), toggleActions: 'play none none none' } }).timeScale(speed);
     });
     $$('.content [data-grow]').forEach(el => {
       gsap.fromTo(el, { scale: en.startScale, opacity: 0 }, { scale: 1, opacity: 1, ...ease.move,
-        scrollTrigger: { trigger: el.parentElement, start: revealStart(), toggleActions: 'play none none reverse' } }).timeScale(speed);
+        scrollTrigger: { trigger: el.parentElement, start: revealStart(), toggleActions: 'play none none none' } }).timeScale(speed);
     });
 
     /* Bottom sections: the homepage's tile and conversation entrances */
     const inv = $('#involved');
     if (inv) {
-      const tl = gsap.timeline({ scrollTrigger: { trigger: inv, start: revealStart(), toggleActions: 'play none none reverse' } });
+      const tl = gsap.timeline({ scrollTrigger: { trigger: inv, start: revealStart(), toggleActions: 'play none none none' } });
       $$('.tile__frame', inv).forEach((f, k) => {
         const at = k * 0.15;
         tl.fromTo(f, { scale: en.startScale, opacity: 0 }, { scale: 1, opacity: 1, ...ease.move }, at);
@@ -12979,10 +12990,11 @@ function buildMotion(){
       tl.timeScale(speed);
     }
     const con = $('#contact');
-    if (con) gsap.timeline({ scrollTrigger: { trigger: con, start: revealStart(), toggleActions: 'play none none reverse' } })
+    if (con) gsap.timeline({ scrollTrigger: { trigger: con, start: revealStart(), toggleActions: 'play none none none' } })
       .fromTo($$('.contact__title .mask__inner', con), { yPercent: 110 }, { yPercent: 0, ...ease.out, stagger: 0.08 }, 0)
       .fromTo($$('.contact__tile', con), { scale: en.startScale, opacity: 0 }, { scale: 1, opacity: 1, ...ease.move, stagger: 0.1 }, 0.25)
       .timeScale(speed);
+    addOffscreenResets();
   });
   reelLayout(false);
 }
