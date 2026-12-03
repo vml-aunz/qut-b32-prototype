@@ -950,8 +950,39 @@ function readyMotion(ease){
     .fromTo(be, { xPercent: -110 }, { xPercent: 0, ...ease.out }, ease.move.duration * 0.62)
     .fromTo(games, { xPercent: 110 }, { xPercent: 0, ...ease.out }, ease.move.duration * 0.7)
     .fromTo(ready, { yPercent: 110 }, { yPercent: 0, ...ease.out }, ease.move.duration * 0.78);
+  const play = $('.ready__play-icon', sec);
+  if (play) tl.fromTo(play, { scale: cfg.startScale, opacity: 0 }, { scale: 1, opacity: 1, ...ease.move }, ease.move.duration * 0.7);
   tl.timeScale(V['Text motion'].speed);
 }
+
+/* Be Games Ready player: press play and the words step aside; they return when the video ends.
+   Media events don't bubble, so they're caught on the slot in the capture phase
+   (the <video> is rebuilt whenever a new file is uploaded). */
+(function readyPlayer(){
+  const sec = $('#be-games-ready');
+  const frame = sec && $('.ready__frame', sec);
+  const slot = frame && $('.ready__media', frame);
+  const btn = frame && $('.ready__play', frame);
+  if (!btn) return;
+  const video = () => $('video', slot);
+  const reset = () => { frame.classList.remove('is-started', 'is-playing'); const v = video(); if (v) v.controls = false; };
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    const v = video();
+    if (!v) { toast('Video coming soon.'); return; }
+    v.muted = false; v.removeAttribute('muted'); v.controls = true;
+    v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+  });
+  slot.addEventListener('play', () => { frame.classList.add('is-started', 'is-playing'); }, true);
+  slot.addEventListener('pause', () => { frame.classList.remove('is-playing'); }, true);
+  slot.addEventListener('ended', () => { const v = video(); reset(); if (v) v.currentTime = 0; }, true);
+  slot.addEventListener('slotrender', reset);
+  /* Leaving the section pauses the video */
+  new IntersectionObserver(es => es.forEach(en => {
+    const v = video();
+    if (!en.isIntersecting && v && !v.paused) v.pause();
+  }), { threshold: 0 }).observe(sec);
+})();
 
 /* ============================================================
    04 · CAPABILITY — sticky tabs
@@ -1233,7 +1264,8 @@ function involvedMotion(ease){
     $$('.tile__word', f).forEach((w, j) => {
       const inner = $('.mask__inner', w);
       const fromLeft = w.classList.contains('tile__word--tl') || w.classList.contains('tile__word--bl');
-      tl.fromTo(inner, { xPercent: fromLeft ? -110 : 110 }, { xPercent: 0, ...ease.out }, at + ease.move.duration * 0.6 + j * 0.06);
+      const vy = w.classList.contains('tile__word--c') ? (w.classList.contains('tile__word--top') ? -110 : 110) : 0;
+      tl.fromTo(inner, vy ? { yPercent: vy } : { xPercent: fromLeft ? -110 : 110 }, vy ? { yPercent: 0, ...ease.out } : { xPercent: 0, ...ease.out }, at + ease.move.duration * 0.6 + j * 0.06);
     });
     const logo = $('.tile__logo', f);
     if (logo) tl.fromTo(logo, { clipPath: 'inset(50% 50% 50% 50%)' }, { clipPath: 'inset(0% 0% 0% 0%)', ...ease.move }, at + ease.move.duration * 0.5);
@@ -1405,11 +1437,15 @@ function renderSlot(el){
     m.src = slotSrc(rec);
     m.className = 'media-slot__media';
     el.prepend(m);
-    if (el.dataset.play === 'hover' && m.tagName === 'VIDEO') { m.autoplay = false; m.removeAttribute('autoplay'); }
+    if ((el.dataset.play === 'hover' || el.dataset.play === 'click') && m.tagName === 'VIDEO') {
+      m.autoplay = false; m.removeAttribute('autoplay');
+      if (el.dataset.play === 'click') { m.loop = false; m.preload = 'metadata'; }
+    }
     else if (m.play) m.play().catch(() => {});
   }
   const hint = $('.media-slot__hint span', el);
   if (hint) hint.textContent = rec ? `Click to replace ${el.dataset.label || 'image'}` : `Click to add ${el.dataset.label || 'image'}`;
+  el.dispatchEvent(new CustomEvent('slotrender'));
 }
 function initSlots(){
   $$('.media-slot').forEach(el => {
