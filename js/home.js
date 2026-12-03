@@ -997,6 +997,7 @@ const panelLines = p => $$('.line-inner', p);
 /* Apply the current tab with no animation (initial state, after rebuilds) */
 function capApply(){
   const i = cap.idx;
+  if (!cap.st) capFill(1);
   capTabs().forEach((t, k) => { t.setAttribute('aria-selected', String(k === i)); t.tabIndex = k === i ? 0 : -1; });
   capPanels().forEach((p, k) => {
     p.classList.toggle('is-active', k === i);
@@ -1008,6 +1009,11 @@ function capApply(){
     if (hasGsap) gsap.set(s, { scale: 1, opacity: k === i ? 1 : 0 });
     else s.style.opacity = k === i ? 1 : 0;
   });
+}
+/* The active square fills with the scroll through its step (full when nothing is pinned) */
+function capFill(p){
+  const t = capTabs()[cap.idx];
+  if (t) t.style.setProperty('--fill', Math.min(1, Math.max(0, p)).toFixed(4));
 }
 function capSetTab(i){
   if (i === cap.idx) return;
@@ -1040,10 +1046,10 @@ function capabilityMotion(){
     trigger: sec, start: 'top top', end: () => '+=' + Math.round(innerHeight * per * 4),
     pin: true, anticipatePin: 1,
     onUpdate: self => {
-      if (Date.now() < cap.lockUntil) return;
-      capSetTab(Math.min(3, Math.floor(self.progress * 4)));
+      if (Date.now() >= cap.lockUntil) capSetTab(Math.min(3, Math.floor(self.progress * 4)));
+      capFill(self.progress * 4 - cap.idx);
     },
-    onRefresh: self => { cap.idx = Math.min(3, Math.floor(self.progress * 4)); capApply(); },
+    onRefresh: self => { cap.idx = Math.min(3, Math.floor(self.progress * 4)); capApply(); capFill(self.progress * 4 - cap.idx); },
     onKill: () => { cap.st = null; }
   });
 }

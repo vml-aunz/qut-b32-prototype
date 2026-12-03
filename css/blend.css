@@ -432,7 +432,17 @@ body.is-uploading-mode .ready__play{ display:none; }
 }
 .cap__tab:first-child{ margin-top:0; }
 .cap__tab:hover{ background:rgba(255,255,255,.12); }
-.cap__tab[aria-selected="true"]{ background:var(--white); color:var(--navy); }
+.cap__tab[aria-selected="true"]{ background:transparent; }
+/* Active square: white fills from the top as you scroll through that step (--fill, 0–1, set by the script);
+   the arrow turns navy wherever the fill covers it */
+.cap__tab-fill{
+  position:absolute; inset:0;
+  background:var(--white); color:var(--navy);
+  clip-path:inset(0 0 calc(100% - var(--fill, 0) * 100%) 0);
+  pointer-events:none;
+  transition:opacity .5s cubic-bezier(.16,1,.3,1);
+}
+.cap__tab:not([aria-selected="true"]) .cap__tab-fill{ opacity:0; }
 .cap__tab-num,.cap__tab-arrow{
   position:absolute; inset:0; display:grid; place-items:center;
   transition:transform .7s cubic-bezier(.16,1,.3,1);
