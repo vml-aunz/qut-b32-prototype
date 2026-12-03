@@ -273,28 +273,74 @@ button{ font:inherit; color:inherit; }
 .ready{ display:grid; place-items:center; }
 .ready__frame{
   position:relative;
+  /* Mobile: a square video inside a 54px (at 496) navy border */
   --frame-size:min(calc(100vw - 2 * var(--space-20)), clamp(358px, 304.6px + 13.29vw, 496px));
+  --pad-x:calc(var(--frame-size) * 54 / 496);
+  --pad-y:var(--pad-x);
+  --play-h:72px;
   width:var(--frame-size);
-  aspect-ratio:1;
-  padding:calc(var(--frame-size) * 54 / 496);   /* Figma: 54px border at 496px */
+  padding:var(--pad-y) var(--pad-x);
   background:var(--navy);
 }
 .ready__media{
   position:relative;
   width:100%;
-  height:100%;
+  aspect-ratio:1;
   background:var(--black);
   overflow:hidden;
 }
+@media (min-width:768px){
+  /* Desktop: a 16:9 player, Figma 692 × 388 inside an 802 × 496 frame */
+  .ready__frame{
+    --frame-size:min(calc(100vw - 2 * var(--space-48)), clamp(560px, 55.7vw, 802px));
+    --pad-x:calc(var(--frame-size) * 55 / 802);
+    --pad-y:calc(var(--frame-size) * 54 / 802);
+    --play-h:clamp(80px, calc(var(--frame-size) * 128 / 802), 128px);
+  }
+  .ready__media{ aspect-ratio:16 / 9; }
+}
+.ready__media video.media-slot__media{ background:var(--black); }
+/* The words sit on the video, flush to its corners */
 .ready__word{
   position:absolute;
+  z-index:2;
   display:flex;
   font-size:var(--fs-h3);
   color:var(--white);
+  pointer-events:none;
 }
-.ready__word--be{ top:0; left:0; }
-.ready__word--games{ top:0; right:0; }
-.ready__word--ready{ bottom:0; left:50%; transform:translateX(-50%); }
+.ready__word--be{ top:var(--pad-y); left:var(--pad-x); }
+.ready__word--games{ top:var(--pad-y); right:var(--pad-x); }
+.ready__word--ready{ bottom:var(--pad-y); left:50%; transform:translateX(-50%); }
+/* Words step out in straight lines once the video starts, and come back when it ends */
+.ready__txt{ display:inline-block; transition:transform .9s cubic-bezier(.16, 1, .3, 1); }
+.ready__frame.is-started .ready__txt{ transition:transform .55s cubic-bezier(.7, 0, .84, 0); }
+.ready__frame.is-started .ready__word--be .ready__txt{ transform:translateX(-110%); }
+.ready__frame.is-started .ready__word--games .ready__txt{ transform:translateX(110%); }
+.ready__frame.is-started .ready__word--ready .ready__txt{ transform:translateY(110%); }
+.ready__play{
+  position:absolute;
+  z-index:3;
+  left:50%; top:50%;
+  display:grid; place-items:center;
+  width:calc(var(--play-h) * 1.3);
+  height:calc(var(--play-h) * 1.3);
+  padding:0; border:0;
+  background:none;
+  cursor:pointer;
+  transform:translate(-50%, -50%);
+  transition:opacity .45s cubic-bezier(.16, 1, .3, 1), transform .6s cubic-bezier(.16, 1, .3, 1), visibility 0s;
+}
+.ready__play-icon{ display:block; height:var(--play-h); aspect-ratio:79 / 128; }
+.ready__play svg{ display:block; width:100%; height:100%; transition:transform .5s cubic-bezier(.16, 1, .3, 1); }
+.ready__play:hover svg{ transform:scale(1.08); }
+.ready__play:focus-visible{ outline:2px solid var(--white); outline-offset:4px; }
+.ready__frame.is-playing .ready__play{
+  opacity:0; visibility:hidden; pointer-events:none;
+  transform:translate(-50%, -50%) scale(.65);
+  transition:opacity .3s ease, transform .45s cubic-bezier(.7, 0, .84, 0), visibility 0s .45s;
+}
+body.is-uploading-mode .ready__play{ display:none; }
 
 /* ============================================================
    SHARED COMPONENTS
@@ -474,6 +520,11 @@ body.is-uploading-mode .carousel__viewport{ cursor:auto; }
 .tile__word--inset.tile__word--br{ bottom:5.2%; right:5.2%; }
 .tile__logo{ position:absolute; z-index:1; left:50%; top:50%; width:15.7%; aspect-ratio:1; transform:translate(-50%, -50%); }
 .tile__logo svg{ display:block; width:100%; height:100%; }
+/* Centred stack (Future of Sport Conference): top, middle and bottom of the square */
+.tile__word--c{ left:0; right:0; justify-content:center; white-space:nowrap; font-size:min(var(--fs-h3), 10.25cqi); }
+.tile__word--top{ top:0; }
+.tile__word--mid{ top:50%; transform:translateY(-50%); }
+.tile__word--bot{ bottom:0; }
 
 /* ============================================================
    07 · PARTNER + QUT (light)
@@ -677,7 +728,6 @@ body.is-uploading-mode .media-slot.is-filled .media-slot__remove{ display:block;
 .site-logos a{ display:block; color:var(--white); }
 .site-logos svg{ display:block; width:100%; height:100%; }
 .site-logos__qut{ width:61px; aspect-ratio:1; }
-.site-logos__b32{ width:67px; aspect-ratio:67 / 61; }
 .site-nav__list{ display:flex; gap:var(--space-24); margin:0; padding:0; list-style:none; }
 .site-nav__link{
   position:relative; display:inline-flex; align-items:center; min-height:44px;
@@ -709,7 +759,6 @@ body.is-uploading-mode .media-slot.is-filled .media-slot__remove{ display:block;
   .menu-toggle{ display:block; }
   .site-logos{ gap:var(--space-16); }
   .site-logos__qut{ width:40px; }
-  .site-logos__b32{ width:44px; }
   .site-nav{
     position:absolute; left:0; right:0; top:100%;
     display:none;

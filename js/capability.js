@@ -524,7 +524,8 @@ function buildMotion(){
         tl.fromTo(f, { scale: en.startScale, opacity: 0 }, { scale: 1, opacity: 1, ...ease.move }, at);
         $$('.tile__word', f).forEach((w, j) => {
           const fromLeft = w.classList.contains('tile__word--tl') || w.classList.contains('tile__word--bl');
-          tl.fromTo($('.mask__inner', w), { xPercent: fromLeft ? -110 : 110 }, { xPercent: 0, ...ease.out }, at + ease.move.duration * 0.6 + j * 0.06);
+          const vy = w.classList.contains('tile__word--c') ? (w.classList.contains('tile__word--top') ? -110 : 110) : 0;
+          tl.fromTo($('.mask__inner', w), vy ? { yPercent: vy } : { xPercent: fromLeft ? -110 : 110 }, vy ? { yPercent: 0, ...ease.out } : { xPercent: 0, ...ease.out }, at + ease.move.duration * 0.6 + j * 0.06);
         });
         const logo = $('.tile__logo', f);
         if (logo) tl.fromTo(logo, { clipPath: 'inset(50% 50% 50% 50%)' }, { clipPath: 'inset(0% 0% 0% 0%)', ...ease.move }, at + ease.move.duration * 0.5);
@@ -731,11 +732,15 @@ function renderSlot(el){
     m.src = slotSrc(rec);
     m.className = 'media-slot__media';
     el.prepend(m);
-    if (el.dataset.play === 'hover' && m.tagName === 'VIDEO') { m.autoplay = false; m.removeAttribute('autoplay'); }
+    if ((el.dataset.play === 'hover' || el.dataset.play === 'click') && m.tagName === 'VIDEO') {
+      m.autoplay = false; m.removeAttribute('autoplay');
+      if (el.dataset.play === 'click') { m.loop = false; m.preload = 'metadata'; }
+    }
     else if (m.play) m.play().catch(() => {});
   }
   const hint = $('.media-slot__hint span', el);
   if (hint) hint.textContent = rec ? `Click to replace ${el.dataset.label || 'image'}` : `Click to add ${el.dataset.label || 'image'}`;
+  el.dispatchEvent(new CustomEvent('slotrender'));
 }
 function initSlots(){
   $$('.media-slot').forEach(el => {

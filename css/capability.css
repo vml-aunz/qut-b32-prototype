@@ -483,6 +483,11 @@ body.is-uploading-mode .carousel__viewport{ cursor:auto; }
 .tile__word--inset.tile__word--br{ bottom:5.2%; right:5.2%; }
 .tile__logo{ position:absolute; z-index:1; left:50%; top:50%; width:15.7%; aspect-ratio:1; transform:translate(-50%, -50%); }
 .tile__logo svg{ display:block; width:100%; height:100%; }
+/* Centred stack (Future of Sport Conference): top, middle and bottom of the square */
+.tile__word--c{ left:0; right:0; justify-content:center; white-space:nowrap; font-size:min(var(--fs-h3), 10.25cqi); }
+.tile__word--top{ top:0; }
+.tile__word--mid{ top:50%; transform:translateY(-50%); }
+.tile__word--bot{ bottom:0; }
 
 /* ============================================================
    07 · PARTNER + QUT (light)
@@ -686,7 +691,6 @@ body.is-uploading-mode .media-slot.is-filled .media-slot__remove{ display:block;
 .site-logos a{ display:block; color:var(--white); }
 .site-logos svg{ display:block; width:100%; height:100%; }
 .site-logos__qut{ width:61px; aspect-ratio:1; }
-.site-logos__b32{ width:67px; aspect-ratio:67 / 61; }
 .site-nav__list{ display:flex; gap:var(--space-24); margin:0; padding:0; list-style:none; }
 .site-nav__link{
   position:relative; display:inline-flex; align-items:center; min-height:44px;
@@ -718,7 +722,6 @@ body.is-uploading-mode .media-slot.is-filled .media-slot__remove{ display:block;
   .menu-toggle{ display:block; }
   .site-logos{ gap:var(--space-16); }
   .site-logos__qut{ width:40px; }
-  .site-logos__b32{ width:44px; }
   .site-nav{
     position:absolute; left:0; right:0; top:100%;
     display:none;
